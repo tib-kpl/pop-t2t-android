@@ -98,7 +98,7 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
         int size = Math.round(getResources().getDisplayMetrics().density * 40);
         RelativeLayout.LayoutParams mp = new RelativeLayout.LayoutParams(size, size);
         mp.addRule(RelativeLayout.CENTER_HORIZONTAL);
-        mp.topMargin = Math.round(getResources().getDisplayMetrics().density * 4);
+        mp.topMargin = Math.round(getResources().getDisplayMetrics().density * 24);
         mLayout.addView(mMenuButton, mp);
         syncMenuButton();
         mInput = (InputManager) getSystemService(Context.INPUT_SERVICE);
