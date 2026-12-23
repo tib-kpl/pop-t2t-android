@@ -128,7 +128,8 @@ static int ui_menu(void) {
     return 0;
 }
 
-int gamephase_current(void) { return bink_movie_open() ? 2 : ui_menu() ? 1 : 0; }
+/* (the Android overlay polls this from the UI thread, possibly before the game thread has mapped guest memory) */
+int gamephase_current(void) { if (!g_mem) return 0; return bink_movie_open() ? 2 : ui_menu() ? 1 : 0; }
 
 /* nx, ny: the tap within the window, 0..1 */
 void gamephase_menu_tap(float nx, float ny) {

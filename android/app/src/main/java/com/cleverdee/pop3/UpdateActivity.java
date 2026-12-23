@@ -36,7 +36,7 @@ import java.net.URL;
 
    check() is also run quietly from the start screen, at most once a day (MenuActivity). */
 public class UpdateActivity extends Activity {
-    static final String REPO = "Cleverdee/pop-t2t-android";
+    static final String REPO = "tib-kpl/pop-t2t-android";
     private static final String ACTION_INSTALLED = "com.cleverdee.pop3.INSTALL_STATUS";
     private static final String PREFS = "updates";
 

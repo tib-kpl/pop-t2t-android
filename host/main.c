@@ -13,6 +13,8 @@
 #include "win32.h"
 #include "render.h"
 
+#include <dirent.h>
+#include <strings.h>
 #include <limits.h>
 #include <pthread.h>
 #include <sys/stat.h>
@@ -189,6 +191,17 @@ int main(int argc, char **argv) {
     if (getenv("RC_USERDATA")) snprintf(g_user_root, sizeof g_user_root, "%s", getenv("RC_USERDATA"));
     else snprintf(g_user_root, sizeof g_user_root, "%s/../userdata", g_game_root);
     mkdir(g_user_root, 0755);
+    if (!getenv("RC_LANGUAGE")) {   /* menus default to English; an install without Menu/ENGLISH (e.g. Steam in French) uses the language it has */
+        char m[1100]; snprintf(m, sizeof m, "%s/Menu", g_game_root);
+        DIR *dir = opendir(m);
+        const char *found = NULL, *const langs[] = { "ENGLISH", "FRENCH", "SPANISH", "GERMAN", "ITALIAN", NULL };
+        for (int i = 0; dir && langs[i] && !found; i++) {
+            rewinddir(dir);
+            for (struct dirent *e; (e = readdir(dir)); ) if (!strcasecmp(e->d_name, langs[i])) { found = langs[i]; break; }
+        }
+        if (dir) closedir(dir);
+        if (found && strcmp(found, "ENGLISH")) { setenv("RC_LANGUAGE", found, 1); fprintf(stderr, "no Menu/ENGLISH in the game folder: using %s\n", found); }
+    }
     {   /* the game looks for its install folder by name (FindFirstFileA "c:/ubisoft/pop3"); mirror it in userdata */
         char d[1100]; snprintf(d, sizeof d, "%s", g_user_root);
         for (const char *p = GUEST_ROOT + 2; *p; ) {
