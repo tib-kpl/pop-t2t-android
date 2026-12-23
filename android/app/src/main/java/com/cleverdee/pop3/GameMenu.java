@@ -17,6 +17,7 @@ import android.view.Window;
 import android.view.WindowManager;
 import android.widget.FrameLayout;
 import android.widget.LinearLayout;
+import android.widget.ScrollView;
 import android.widget.TextView;
 
 import java.util.ArrayList;
@@ -40,6 +41,7 @@ final class GameMenu extends Dialog {
     private final Activity mActivity;
     private final List<Entry> mEntries = new ArrayList<>();
     private boolean mStickHeld;
+    private TextView mHint;
 
     GameMenu(Activity a) {
         super(a, android.R.style.Theme_DeviceDefault_Dialog_NoActionBar);
@@ -79,13 +81,23 @@ final class GameMenu extends Dialog {
         panel.setBackground(box(GameTheme.PANEL, GameTheme.PANEL_EDGE, dp(1.5f), dp(18)));
         panel.setPadding(dp(22), dp(18), dp(22), dp(16));
         panel.setClickable(true);   /* taps on the panel itself don't close it */
-        root.addView(panel, new FrameLayout.LayoutParams(dp(340), ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER));
+        /* the panel scrolls: nothing is cut when the content is taller than the screen (large font, long labels) */
+        ScrollView scroll = new ScrollView(mActivity);
+        scroll.setFillViewport(false);
+        scroll.setVerticalScrollBarEnabled(false);
+        scroll.setOverScrollMode(View.OVER_SCROLL_NEVER);
+        scroll.addView(panel, new ViewGroup.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT));
+        int width = Math.min(dp(340), mActivity.getResources().getDisplayMetrics().widthPixels - dp(32));
+        FrameLayout.LayoutParams sp = new FrameLayout.LayoutParams(width, ViewGroup.LayoutParams.WRAP_CONTENT, Gravity.CENTER);
+        sp.topMargin = dp(12);
+        sp.bottomMargin = dp(12);
+        root.addView(scroll, sp);
 
         TextView over = new TextView(mActivity);
         over.setText(L.tr("Prince of Persia"));
         over.setTextColor(GameTheme.TEXT_MUTED);
         over.setTextSize(12);
-        over.setLetterSpacing(0.25f);
+        over.setLetterSpacing(0.2f);
         over.setAllCaps(true);
         over.setGravity(Gravity.CENTER);
         panel.addView(over);
@@ -110,7 +122,9 @@ final class GameMenu extends Dialog {
             t.setTextSize(18);
             t.setTypeface(Typeface.SERIF);
             t.setGravity(Gravity.CENTER_VERTICAL);
-            t.setPadding(dp(16), 0, dp(16), 0);
+            t.setPadding(dp(16), dp(8), dp(16), dp(8));
+            t.setMinHeight(dp(50));   /* grows with the text: a long label in any language wraps instead of being cut */
+            t.setMaxLines(4);
             t.setFocusable(true);
             t.setClickable(true);
             StateListDrawable bg = new StateListDrawable();
@@ -120,11 +134,11 @@ final class GameMenu extends Dialog {
             t.setBackground(bg);
             t.setOnClickListener(v -> choose(e));
             show(e);
-            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(50));
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.WRAP_CONTENT);
             lp.bottomMargin = dp(8);
             panel.addView(t, lp);
         }
-        TextView hint = new TextView(mActivity);
+        TextView hint = mHint = new TextView(mActivity);
         hint.setText(L.tr("D-pad: move    A: choose    B: close"));
         hint.setTextColor(GameTheme.TEXT_MUTED);
         hint.setTextSize(12);
@@ -141,7 +155,7 @@ final class GameMenu extends Dialog {
     }
 
     private void show(Entry e) {
-        e.view.setText(e.note == null ? e.label : e.label + "   ·   " + e.note);
+        e.view.setText(e.note == null ? e.label : e.label + " : " + e.note);
         e.view.setTextColor(GameTheme.TEXT);
     }
 
@@ -150,6 +164,8 @@ final class GameMenu extends Dialog {
         e.action.run();
         if (!e.closes && e.view != null) show(e);
     }
+
+    void setHint(String text) { if (mHint != null) mHint.setText(text); }
 
     /* an entry's note changed (the language): redraw it */
     void setNote(int index, String note) {

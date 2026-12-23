@@ -241,7 +241,8 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
                 if (cur < 0) next = langs.get(0);
                 else for (int k = 0; k < langs.size(); k++) if (langs.get(k) == cur) { next = k + 1 < langs.size() ? langs.get(k + 1) : -1; break; }
                 GameStorage.chooseLanguage(this, next);
-                if (mMenuDialog != null) mMenuDialog.setNote(1, languageNote() + "  (" + L.tr("Takes effect at the next start") + ")");
+                if (mMenuDialog != null) mMenuDialog.setNote(1, languageNote());
+                if (mMenuDialog != null) mMenuDialog.setHint(L.tr("Takes effect at the next start"));
             });
         }
         m.add("Back to launcher", null, true, () -> {
