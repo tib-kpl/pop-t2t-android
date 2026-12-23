@@ -82,7 +82,7 @@ public class SetupActivity extends Activity {
         showWelcome();
     }
 
-    private File gameDir() { return new File(getExternalFilesDir(null), "game"); }
+    private File gameDir() { return new File(GameStorage.root(this), "game"); }
 
     private boolean hasGame() { return new File(gameDir(), EXE).isFile(); }
 
@@ -120,7 +120,28 @@ public class SetupActivity extends Activity {
         button("Choose a folder", v -> pick(PICK_FOLDER));
         button("How do I get the files?", v -> showHelp());
         if (have) button("Delete game files", v -> confirmDelete());
+        if (GameStorage.volumes(this).size() > 1) button("Storage: " + (GameStorage.root(this).equals(getExternalFilesDir(null))
+            ? "internal" : "SD card"), v -> chooseStorage());
         text("They're copied into the app. Your saves are kept.", 13, DIM);
+    }
+
+    /* internal storage or SD card: the app's own folder on either, with the free space of each */
+    private void chooseStorage() {
+        final List<GameStorage.Volume> volumes = GameStorage.volumes(this);
+        String[] items = new String[volumes.size()];
+        int checked = 0;
+        for (int i = 0; i < items.length; i++) {
+            GameStorage.Volume v = volumes.get(i);
+            items[i] = String.format(Locale.US, "%s  (%.1f GB free)", v.internal ? "Internal storage" : "SD card", v.free / 1e9);
+            if (v.dir.equals(GameStorage.root(this))) checked = i;
+        }
+        new android.app.AlertDialog.Builder(this).setTitle("Where to keep the game files")
+            .setSingleChoiceItems(items, checked, (d, which) -> {
+                d.dismiss();
+                GameStorage.choose(this, volumes.get(which).dir);
+                showWelcome();
+            })
+            .setNegativeButton("Cancel", null).show();
     }
 
     private void showHelp() {
@@ -215,10 +236,10 @@ public class SetupActivity extends Activity {
 
     private static class Cancelled extends IOException { }
 
-    private File stagingDir() { return new File(getExternalFilesDir(null), "game.import"); }
+    private File stagingDir() { return new File(GameStorage.root(this), "game.import"); }
 
     private void checkSpace(long need) throws Problem {
-        long free = new StatFs(getExternalFilesDir(null).getPath()).getAvailableBytes();
+        long free = new StatFs(GameStorage.root(this).getPath()).getAvailableBytes();
         if (free < need + SPARE_BYTES)
             throw new Problem(String.format(Locale.US, "Not enough free space: this needs about %.1f GB and the phone has %.1f GB free.",
                                             (need + SPARE_BYTES) / 1e9, free / 1e9));

@@ -190,7 +190,9 @@ static void crash_report_init(const char *ext) {
 /* Android/data/<package>/files/game; NULL (after telling the player) if it isn't there */
 const char *android_game_dir(void) {
     static char dir[4096];
-    const char *ext = SDL_AndroidGetExternalStoragePath();   /* .../Android/data/<package>/files */
+    /* RC_DATA_DIR: the folder chosen in the app (internal or SD card), set by GameActivity */
+    const char *ext = getenv("RC_DATA_DIR");
+    if (!ext || !*ext) ext = SDL_AndroidGetExternalStoragePath();   /* .../Android/data/<package>/files */
     if (!ext) { fprintf(stderr, "no external storage: %s\n", SDL_GetError()); return NULL; }
     crash_report_init(ext);
     load_env(ext);

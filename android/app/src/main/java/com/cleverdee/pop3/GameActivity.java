@@ -37,7 +37,7 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     protected void onCreate(Bundle savedInstanceState) {
         /* a Java crash goes in the crash report too (the native side writes its own, host/window_android.c) */
         final Thread.UncaughtExceptionHandler prev = Thread.getDefaultUncaughtExceptionHandler();
-        final java.io.File crash = new java.io.File(getExternalFilesDir(null), "crash.txt");
+        final java.io.File crash = new java.io.File(GameStorage.root(this), "crash.txt");
         Thread.setDefaultUncaughtExceptionHandler((t, e) -> {
             try (java.io.PrintWriter w = new java.io.PrintWriter(crash)) { e.printStackTrace(w); }
             catch (java.io.IOException io) { /* no report then */ }
@@ -48,6 +48,9 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
             int lines = getSharedPreferences("settings", MODE_PRIVATE).getInt("render_height", 540);
             android.system.Os.setenv("RC_RENDER_HEIGHT", Integer.toString(lines), true);
         } catch (android.system.ErrnoException e) { /* the default then */ }
+        /* the folder chosen in Game files (internal or SD card): host/window_android.c keeps the game, saves and logs there */
+        try { android.system.Os.setenv("RC_DATA_DIR", GameStorage.root(this).getAbsolutePath(), true); }
+        catch (android.system.ErrnoException e) { /* the internal folder then */ }
         super.onCreate(savedInstanceState);
         sRunning = true;
         getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);

@@ -33,7 +33,7 @@ public class MenuActivity extends Activity {
     protected void onCreate(Bundle savedInstanceState) {
         super.onCreate(savedInstanceState);
         mRoot = Ui.page(this);
-        File crash = new File(getExternalFilesDir(null), "crash.txt");
+        File crash = new File(GameStorage.root(this), "crash.txt");
         if (crash.isFile()) showCrash(crash, this::showMain);
         else showMain();
     }
@@ -74,7 +74,7 @@ public class MenuActivity extends Activity {
         if (Build.VERSION.SDK_INT >= 31) r.append(", ").append(Build.SOC_MANUFACTURER).append(' ').append(Build.SOC_MODEL);
         r.append("\n\n");
         for (String l : readLines(crash)) r.append(l).append('\n');
-        List<String> log = readLines(new File(getExternalFilesDir(null), "last_log.txt"));
+        List<String> log = readLines(new File(GameStorage.root(this), "last_log.txt"));
         r.append("\nlog (last lines):\n");
         for (int i = Math.max(0, log.size() - 120); i < log.size(); i++) r.append(log.get(i)).append('\n');
         return r.toString();
