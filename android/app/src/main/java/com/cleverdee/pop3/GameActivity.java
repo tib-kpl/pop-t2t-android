@@ -1,6 +1,5 @@
 package com.cleverdee.pop3;
 
-import android.app.AlertDialog;
 import android.content.Context;
 import android.content.Intent;
 import android.graphics.Canvas;
@@ -31,13 +30,11 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     static boolean sRunning;
     private WifiManager.WifiLock mWifiLock;
     private MenuButton mMenuButton;
-    private AlertDialog mMenuDialog;
-    private boolean mLeaving, mSelectDown, mStartDown;
+    private GameMenu mMenuDialog;
+    private boolean mLeaving, mSelectDown, mStartDown, mChordLatched;
+    private int mPadDevice = -1;
     private int mStickEvents;
     private final Handler mUi = new Handler(Looper.getMainLooper());
-    /* SELECT and START held together this long open the game menu */
-    private static final long CHORD_MS = 500;
-    private final Runnable mChord = () -> { if (mSelectDown && mStartDown) showGameMenu(); };
     private final Runnable mSync = this::syncMenuButton;
 
     @Override
@@ -185,9 +182,17 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
         if (pad && ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && mOverlay != null) mOverlay.padActive(true);
         if (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BUTTON_START) {
             boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+            mPadDevice = ev.getDeviceId();
             if (code == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectDown = down; else mStartDown = down;
-            mUi.removeCallbacks(mChord);
-            if (mSelectDown && mStartDown) mUi.postDelayed(mChord, CHORD_MS);
+            if (mChordLatched) {   /* the rest of the chord is the menu's, not the game's */
+                if (!mSelectDown && !mStartDown) mChordLatched = false;
+                return true;
+            }
+            if (mSelectDown && mStartDown) {   /* both down: open at once */
+                mChordLatched = true;
+                showGameMenu();
+                return true;
+            }
         }
         return super.dispatchKeyEvent(ev);
     }
@@ -213,22 +218,49 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
         mUi.postDelayed(mSync, 300);
     }
 
+    /* called from the native SDL pad path (host/window_android.c) on the SDL thread */
+    @SuppressWarnings("unused")
+    void chordFromNative() { mUi.post(this::showGameMenu); }
+
+    private String languageNote() {
+        int c = GameStorage.languageChoice(this);
+        if (c >= 0) return GameStorage.LANG_NAMES[c];
+        String l = GameStorage.gameLanguage(this);
+        for (int i = 0; l != null && i < GameStorage.LANGS.length; i++) if (GameStorage.LANGS[i].equals(l)) return L.tr("Auto") + " (" + GameStorage.LANG_NAMES[i] + ")";
+        return L.tr("Auto");
+    }
+
     private void showGameMenu() {
         if (mMenuDialog != null || isFinishing() || isDestroyed()) return;
-        CharSequence[] items = { L.tr("Resume"), L.tr("Back to launcher"), L.tr("Quit") };
-        mMenuDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
-            .setTitle(L.tr("Prince of Persia: The Two Thrones"))
-            .setItems(items, (d, which) -> {
-                if (which == 1) {
-                    mLeaving = true;
-                    startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
-                    finishAndRemoveTask();
-                } else if (which == 2) { mLeaving = true; finishAndRemoveTask(); }
-            })
-            .setOnDismissListener(d -> mMenuDialog = null)
-            .create();
-        mMenuDialog.show();
+        GameMenu m = new GameMenu(this);
+        m.add("Resume", null, true, () -> { });
+        final java.util.List<Integer> langs = GameStorage.installedLanguages(this);
+        if (langs.size() > 1) {
+            m.add("Language", languageNote(), false, () -> {
+                int cur = GameStorage.languageChoice(this), next = -1;   /* Auto, then each installed one */
+                if (cur < 0) next = langs.get(0);
+                else for (int k = 0; k < langs.size(); k++) if (langs.get(k) == cur) { next = k + 1 < langs.size() ? langs.get(k + 1) : -1; break; }
+                GameStorage.chooseLanguage(this, next);
+                if (mMenuDialog != null) mMenuDialog.setNote(1, languageNote() + "  (" + L.tr("Takes effect at the next start") + ")");
+            });
+        }
+        m.add("Back to launcher", null, true, () -> {
+            mLeaving = true;
+            startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+            finishAndRemoveTask();
+        });
+        m.add("Quit", null, true, () -> { mLeaving = true; finishAndRemoveTask(); });
+        m.setOnDismissListener(d -> mMenuDialog = null);
+        mMenuDialog = m;
+        m.show();
         mSelectDown = mStartDown = false;
+        /* the dialog takes the key-ups: tell SDL the chord's buttons are released, so the game doesn't see one held */
+        if (mPadDevice >= 0) {
+            try {
+                org.libsdl.app.SDLControllerManager.onNativePadUp(mPadDevice, KeyEvent.KEYCODE_BUTTON_SELECT);
+                org.libsdl.app.SDLControllerManager.onNativePadUp(mPadDevice, KeyEvent.KEYCODE_BUTTON_START);
+            } catch (Throwable ignored) { /* no SDL yet */ }
+        }
     }
 
     /* three faint bars in a circle, top centre: opens the game menu by touch */

@@ -452,6 +452,31 @@ JNIEXPORT void JNICALL Java_com_cleverdee_pop3_TouchOverlay_nativeTouchMouse(JNI
     SDL_PushEvent(&e);
 }
 
+/* SELECT+START (SDL's BACK and START) together open the game menu (GameActivity.chordFromNative). GameActivity has the
+   same chord on Android key events; this one is for pads whose buttons only reach SDL. While the chord is held the
+   game doesn't see BACK/START. */
+static volatile int g_chord_hold;
+static int g_chord_back, g_chord_start;
+
+static void chord_button(int button, int down) {
+    if (button == SDL_CONTROLLER_BUTTON_BACK) g_chord_back = down;
+    else if (button == SDL_CONTROLLER_BUTTON_START) g_chord_start = down;
+    else return;
+    if (g_chord_back && g_chord_start) {
+        if (g_chord_hold) return;
+        g_chord_hold = 1;
+        JNIEnv *env = (JNIEnv *)SDL_AndroidGetJNIEnv();
+        jobject act = (jobject)SDL_AndroidGetActivity();
+        if (!env || !act) return;
+        jclass cls = (*env)->GetObjectClass(env, act);
+        jmethodID m = cls ? (*env)->GetMethodID(env, cls, "chordFromNative", "()V") : NULL;
+        if (m) (*env)->CallVoidMethod(env, act, m);
+        if ((*env)->ExceptionCheck(env)) (*env)->ExceptionClear(env);
+        if (cls) (*env)->DeleteLocalRef(env, cls);
+        (*env)->DeleteLocalRef(env, act);
+    } else if (!g_chord_back && !g_chord_start) g_chord_hold = 0;
+}
+
 static void pad_report(int slot) {
     SDL_GameController *gc = g_pad[slot];
     SDL_Joystick *js = g_joy[slot];
@@ -490,6 +515,7 @@ static void pad_report(int slot) {
         if (order[i] != SDL_CONTROLLER_BUTTON_INVALID && SDL_GameControllerGetButton(gc, order[i])) b |= 1u << i;
     if (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERLEFT) > 10000) b |= 1u << 6;
     if (SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_TRIGGERRIGHT) > 10000) b |= 1u << 7;
+    if (g_chord_hold) b &= ~((1u << 8) | (1u << 9));   /* the menu chord is not the game's input */
     input_gamepad(slot, 1, b, SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTX),
                   SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_LEFTY),
                   SDL_GameControllerGetAxis(gc, SDL_CONTROLLER_AXIS_RIGHTX),
@@ -615,6 +641,8 @@ void window_event_loop(void) {
                               : e.type == SDL_CONTROLLERAXISMOTION ? e.caxis.which
                               : e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP ? e.cbutton.which
                               : e.jbutton.which;
+            if (e.type == SDL_CONTROLLERBUTTONDOWN || e.type == SDL_CONTROLLERBUTTONUP)
+                chord_button(e.cbutton.button, e.type == SDL_CONTROLLERBUTTONDOWN);
             int i = pad_slot_of(id);
             if (i >= 0) pad_report(i);
             break;
