@@ -79,7 +79,7 @@ public class TouchOverlay extends View {
         int key, mouse;   /* Two Thrones: a keyboard key (HID usage) and/or mouse button (1 left, 2 right) to send */
         float x, y, r; boolean on;
         Btn(String id, String label, int icon, int bits, int flags, boolean right, float xu, float yu, float ru) {
-            this.id = id; this.label = label; this.icon = icon; this.bits = bits; this.flags = flags;
+            this.id = id; this.label = L.tr(label); this.icon = icon; this.bits = bits; this.flags = flags;
             this.right = right; this.xu = xu; this.yu = yu; this.ru = ru;
         }
         boolean hit(float px, float py) { float dx = px - x, dy = py - y; return dx * dx + dy * dy <= r * r * 1.35f; }
@@ -1086,8 +1086,8 @@ public class TouchOverlay extends View {
         mText.setColor(goldLight(0.95f));
         mText.setTextSize(0.36f * mU);
         float ty = 0.75f * mU;
-        c.drawText("Edit: " + LAYOUT_NAMES[mEditLayout], w / 2f, ty, mText);
-        float half = mText.measureText("Edit: " + LAYOUT_NAMES[mEditLayout]) / 2f;
+        c.drawText(L.tr("Edit: ") + L.tr(LAYOUT_NAMES[mEditLayout]), w / 2f, ty, mText);
+        float half = mText.measureText(L.tr("Edit: ") + L.tr(LAYOUT_NAMES[mEditLayout])) / 2f;
         mEditPrev.set(w / 2f - half - 1.1f * mU, ty - 0.55f * mU, w / 2f - half - 0.2f * mU, ty + 0.35f * mU);
         mEditNext.set(w / 2f + half + 0.2f * mU, ty - 0.55f * mU, w / 2f + half + 1.1f * mU, ty + 0.35f * mU);
         if (!mClassic) {
@@ -1095,7 +1095,7 @@ public class TouchOverlay extends View {
             c.drawText(">", mEditNext.centerX(), ty, mText);
         }
         mText.setTextSize(0.28f * mU);
-        c.drawText("Drag to move, pinch to resize", w / 2f, ty + 0.55f * mU, mText);
+        c.drawText(L.tr("Drag to move, pinch to resize"), w / 2f, ty + 0.55f * mU, mText);
         float by = h - 0.9f * mU;
         mEditReset.set(w / 2f - 2.4f * mU, by - 0.45f * mU, w / 2f - 0.2f * mU, by + 0.45f * mU);
         mEditDone.set(w / 2f + 0.2f * mU, by - 0.45f * mU, w / 2f + 2.4f * mU, by + 0.45f * mU);
@@ -1110,9 +1110,9 @@ public class TouchOverlay extends View {
         mText.setTextSize(0.34f * mU);
         float tyb = by - (mText.descent() + mText.ascent()) / 2;
         mText.setColor(goldLight(0.95f));
-        c.drawText("Reset layout", mEditReset.centerX(), tyb, mText);
+        c.drawText(L.tr("Reset layout"), mEditReset.centerX(), tyb, mText);
         mText.setColor(Color.argb(240, 48, 18, 4));
-        c.drawText("Done", mEditDone.centerX(), tyb, mText);
+        c.drawText(L.tr("Done"), mEditDone.centerX(), tyb, mText);
     }
 
     /* the settings panel: one row per setting (label left, choices right), then edit mode and close */
@@ -1139,7 +1139,7 @@ public class TouchOverlay extends View {
         mText.setColor(goldLight(0.95f));
         mText.setTextSize(0.42f * mU);
         mText.setLetterSpacing(0.15f);
-        c.drawText("SETTINGS", w / 2f, card.top + 0.8f * mU, mText);
+        c.drawText(L.tr("SETTINGS"), w / 2f, card.top + 0.8f * mU, mText);
         mText.setLetterSpacing(0f);
 
         float lx = card.left + 0.5f * mU;              /* row labels */
@@ -1200,7 +1200,7 @@ public class TouchOverlay extends View {
         mText.setTextAlign(Paint.Align.LEFT);
         mText.setTextSize(0.31f * mU);
         mText.setColor(gold(0.85f));
-        c.drawText(s, x, y - (mText.descent() + mText.ascent()) / 2, mText);
+        c.drawText(L.tr(s), x, y - (mText.descent() + mText.ascent()) / 2, mText);
         mText.setTextAlign(Paint.Align.CENTER);
     }
 
@@ -1211,6 +1211,7 @@ public class TouchOverlay extends View {
     }
 
     private void drawChoice(Canvas c, RectF r, String label, boolean on) {
+        label = L.tr(label);
         mFill.setColor(on ? gold(0.95f) : Color.argb(150, 0, 0, 0));
         c.drawRoundRect(r, 0.2f * mU, 0.2f * mU, mFill);
         mLine.setColor(on ? goldLight(0.9f) : gold(0.6f));

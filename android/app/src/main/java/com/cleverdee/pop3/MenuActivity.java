@@ -54,13 +54,13 @@ public class MenuActivity extends Activity {
             send.setType("text/plain");
             send.putExtra(Intent.EXTRA_SUBJECT, GAME + " crash report");
             send.putExtra(Intent.EXTRA_TEXT, report);
-            try { startActivity(Intent.createChooser(send, "Send the crash report")); }
+            try { startActivity(Intent.createChooser(send, L.tr("Send the crash report"))); }
             catch (android.content.ActivityNotFoundException e) { /* nothing to send it with */ }
         });
         button("Copy report", v -> {
             android.content.ClipboardManager cb = (android.content.ClipboardManager) getSystemService(Context.CLIPBOARD_SERVICE);
             cb.setPrimaryClip(android.content.ClipData.newPlainText(GAME + " crash report", report));
-            android.widget.Toast.makeText(this, "Copied", android.widget.Toast.LENGTH_SHORT).show();
+            android.widget.Toast.makeText(this, L.tr("Copied"), android.widget.Toast.LENGTH_SHORT).show();
         });
         Ui.button(mRoot, "Continue", true, v -> next.run());
     }
@@ -117,6 +117,19 @@ public class MenuActivity extends Activity {
             prefs.edit().putInt("render_height", next).apply();
             res.setNote(resolutionLabel(next));
         });
+        /* Game language: only when the game files hold several (a Steam copy in French has just French) */
+        final List<Integer> langs = GameStorage.installedLanguages(this);
+        if (langs.size() > 1) {
+            final Ui.MenuButton lang = Ui.button(mRoot, "Language", true, null);
+            lang.setNote(languageLabel());
+            lang.setOnClickListener(v -> {
+                int cur = GameStorage.languageChoice(this), next = -1;   /* Auto, then each installed one */
+                if (cur < 0) next = langs.get(0);
+                else for (int k = 0; k < langs.size(); k++) if (langs.get(k) == cur) { next = k + 1 < langs.size() ? langs.get(k + 1) : -1; break; }
+                GameStorage.chooseLanguage(this, next);
+                lang.setNote(languageLabel());
+            });
+        }
         if (!bundled())   /* add, replace or delete the player's own game files (SetupActivity) */
             Ui.button(mRoot, "Game files", true, v -> { startActivity(new Intent(this, SetupActivity.class).putExtra(SetupActivity.EXTRA_MANAGE, true)); finish(); });
         Ui.button(mRoot, "Check for updates", true, v -> { startActivity(new Intent(this, UpdateActivity.class)); finish(); });
@@ -127,7 +140,7 @@ public class MenuActivity extends Activity {
             Uri u = Uri.parse("https://github.com/" + UpdateActivity.REPO + "/issues/new").buildUpon()
                        .appendQueryParameter("body", body).build();
             try { startActivity(new Intent(Intent.ACTION_VIEW, u)); }
-            catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, "No browser found", Toast.LENGTH_SHORT).show(); }
+            catch (android.content.ActivityNotFoundException e) { Toast.makeText(this, L.tr("No browser found"), Toast.LENGTH_SHORT).show(); }
         });
         if (sUpdate != null) showUpdateNote();
         else if (!sChecked && UpdateActivity.due(this)) {   /* quietly, at most once a day */
@@ -165,6 +178,17 @@ public class MenuActivity extends Activity {
         int[] out = new int[n];
         for (int k = 0; k < n; k++) out[k] = all[k];
         return out;
+    }
+
+    private String languageLabel() {
+        int c = GameStorage.languageChoice(this);
+        String auto = L.tr("Auto"), name = c >= 0 ? GameStorage.LANG_NAMES[c] : null;
+        if (name == null) {   /* Auto: say which language that gives */
+            String l = GameStorage.gameLanguage(this);
+            for (int i = 0; l != null && i < GameStorage.LANGS.length; i++) if (GameStorage.LANGS[i].equals(l)) name = GameStorage.LANG_NAMES[i];
+            return name != null ? auto + " (" + name.substring(0, 2).toUpperCase(java.util.Locale.US) + ")" : auto;
+        }
+        return name;
     }
 
     private String resolutionLabel(int h) { return h + "p"; }

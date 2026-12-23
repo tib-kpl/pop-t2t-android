@@ -132,16 +132,16 @@ public class SetupActivity extends Activity {
         int checked = 0;
         for (int i = 0; i < items.length; i++) {
             GameStorage.Volume v = volumes.get(i);
-            items[i] = String.format(Locale.US, "%s  (%.1f GB free)", v.internal ? "Internal storage" : "SD card", v.free / 1e9);
+            items[i] = L.tr(String.format(Locale.US, "%s  (%.1f GB free)", v.internal ? "Internal storage" : "SD card", v.free / 1e9));
             if (v.dir.equals(GameStorage.root(this))) checked = i;
         }
-        new android.app.AlertDialog.Builder(this).setTitle("Where to keep the game files")
+        new android.app.AlertDialog.Builder(this).setTitle(L.tr("Where to keep the game files"))
             .setSingleChoiceItems(items, checked, (d, which) -> {
                 d.dismiss();
                 GameStorage.choose(this, volumes.get(which).dir);
                 showWelcome();
             })
-            .setNegativeButton("Cancel", null).show();
+            .setNegativeButton(L.tr("Cancel"), null).show();
     }
 
     private void showHelp() {
@@ -414,7 +414,7 @@ public class SetupActivity extends Activity {
             boolean gone = false;
             try { gone = DocumentsContract.deleteDocument(getContentResolver(), uri); }
             catch (Exception e) { /* the file's app doesn't allow it */ }
-            if (!gone) Toast.makeText(this, "Couldn't delete it from here: delete it in your file manager", Toast.LENGTH_LONG).show();
+            if (!gone) Toast.makeText(this, L.tr("Couldn't delete it from here: delete it in your file manager"), Toast.LENGTH_LONG).show();
             startGame();
         });
         button("Keep it and play", v -> startGame());
@@ -539,7 +539,7 @@ public class SetupActivity extends Activity {
         } catch (IOException e) {
             final String msg = "Couldn't unpack the game files:\n" + e.getMessage()
                              + "\n\nFree up some storage and open the game again.";
-            runOnUiThread(() -> { mStatus.setText(msg); if (mBar != null) mBar.setVisibility(View.GONE); });
+            runOnUiThread(() -> { mStatus.setText(L.tr(msg)); if (mBar != null) mBar.setVisibility(View.GONE); });
         }
     }
 
@@ -557,7 +557,7 @@ public class SetupActivity extends Activity {
             if (mBar == null) return;
             mBar.setIndeterminate(pm < 0);
             if (pm >= 0) mBar.setProgress(pm);
-            mStatus.setText(s);
+            mStatus.setText(L.tr(s));
         });
     }
 

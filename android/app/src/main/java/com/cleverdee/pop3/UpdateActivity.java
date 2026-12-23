@@ -236,7 +236,7 @@ public class UpdateActivity extends Activity {
                         out.write(buf, 0, n);
                         done += n;
                         final int pm = total > 0 ? (int) (done * 1000 / total) : 0;
-                        if (pm != last) { last = pm; runOnUiThread(() -> { mBar.setProgress(pm); mStatus.setText("Downloading... " + pm / 10 + "%"); }); }
+                        if (pm != last) { last = pm; runOnUiThread(() -> { mBar.setProgress(pm); mStatus.setText(L.tr("Downloading... " + pm / 10 + "%")); }); }
                     }
                 } finally {
                     h.disconnect();
@@ -251,7 +251,7 @@ public class UpdateActivity extends Activity {
 
     /* hands the APK to Android's installer, which asks the player to confirm */
     private void install(File apk) {
-        mStatus.setText("Installing...");
+        mStatus.setText(L.tr("Installing..."));
         mBar.setIndeterminate(true);
         if (mReceiver == null) {
             mReceiver = new BroadcastReceiver() {

@@ -49,5 +49,40 @@ final class GameStorage {
         c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putString(KEY, dir.getAbsolutePath()).apply();
     }
 
+    /* The game's text languages (folders under game/Menu) and their names. The game only shows what is installed:
+       a retail copy has several, a Steam copy in French only FRENCH. */
+    static final String[] LANGS = { "ENGLISH", "FRENCH", "SPANISH", "GERMAN", "ITALIAN" };
+    static final String[] LANG_NAMES = { "English", "Français", "Español", "Deutsch", "Italiano" };
+    private static final String[] LANG_CODES = { "en", "fr", "es", "de", "it" };
+
+    static List<Integer> installedLanguages(Context c) {
+        List<Integer> out = new ArrayList<>();
+        File menu = new File(new File(root(c), "game"), "Menu");
+        File[] kids = menu.listFiles();
+        for (int i = 0; i < LANGS.length; i++)
+            if (kids != null) for (File k : kids) if (k.isDirectory() && k.getName().equalsIgnoreCase(LANGS[i])) { out.add(i); break; }
+        return out;
+    }
+
+    /* the saved choice, or -1 for Auto */
+    static int languageChoice(Context c) {
+        return c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).getInt("game_language", -1);
+    }
+
+    static void chooseLanguage(Context c, int index) {
+        c.getSharedPreferences(PREFS, Context.MODE_PRIVATE).edit().putInt("game_language", index).apply();
+    }
+
+    /* RC_LANGUAGE for the game: the chosen language if it is installed; Auto: the phone's language if installed;
+       else null (host/main.c then takes English, or the only language there is) */
+    static String gameLanguage(Context c) {
+        List<Integer> have = installedLanguages(c);
+        int choice = languageChoice(c);
+        if (choice >= 0) return have.contains(choice) ? LANGS[choice] : null;
+        String phone = java.util.Locale.getDefault().getLanguage();
+        for (int i : have) if (LANG_CODES[i].equals(phone)) return LANGS[i];
+        return null;
+    }
+
     private GameStorage() { }
 }

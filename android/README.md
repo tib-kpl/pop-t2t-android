@@ -48,3 +48,12 @@ Read the log with `adb logcat`.
 - Upstream files have small `#ifdef __ANDROID__` blocks (`host/render_wgpu.c`, `host/dsound.c`, `host/main.c`).
 
 When the app goes to the background, the game thread waits at its next present until the surface comes back.
+
+## Languages
+
+- The launcher (start screen, game-files screen, updates, crash report, the touch-button labels and settings) is in English or
+  French, following the phone's language (`L.java`; other phone languages get English).
+- The game's own text (menus, subtitles) comes from the `Menu/<LANGUAGE>` folders of the installed game; the voices stay in the
+  installed language (`Sound/soundlocal.big`). A French-only Steam install gives French menus, nothing to set. When the game
+  folder holds several languages (a retail copy), the start screen has a Language button: Auto (the phone's language if the
+  game has it, else English), then each installed language. The choice becomes `RC_LANGUAGE` (`GameActivity`).

@@ -48,6 +48,11 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
             int lines = getSharedPreferences("settings", MODE_PRIVATE).getInt("render_height", 540);
             android.system.Os.setenv("RC_RENDER_HEIGHT", Integer.toString(lines), true);
         } catch (android.system.ErrnoException e) { /* the default then */ }
+        /* Game language (MenuActivity; Auto follows the phone): the Menu\<language> folder host/main.c and host/core.c use */
+        try {
+            String lang = GameStorage.gameLanguage(this);
+            if (lang != null) android.system.Os.setenv("RC_LANGUAGE", lang, true);
+        } catch (android.system.ErrnoException e) { /* the game's own choice then */ }
         /* the folder chosen in Game files (internal or SD card): host/window_android.c keeps the game, saves and logs there */
         try { android.system.Os.setenv("RC_DATA_DIR", GameStorage.root(this).getAbsolutePath(), true); }
         catch (android.system.ErrnoException e) { /* the internal folder then */ }

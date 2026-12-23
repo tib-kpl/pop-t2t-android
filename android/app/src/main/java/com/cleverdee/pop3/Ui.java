@@ -47,7 +47,7 @@ final class Ui {
         row.addView(scroller(a, right), new LinearLayout.LayoutParams(0, ViewGroup.LayoutParams.MATCH_PARENT, 1f));
         frame.addView(row, new FrameLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, ViewGroup.LayoutParams.MATCH_PARENT));
         TextView credit = new TextView(a);
-        credit.setText("Made by Cleverdee");
+        credit.setText(L.tr("Made by Cleverdee"));
         credit.setTextSize(11);
         credit.setTextColor(Color.argb(160, 214, 168, 88));
         credit.setTypeface(SERIF);
@@ -94,7 +94,7 @@ final class Ui {
         Context c = col.getContext();
         col.addView(new Logo(c), new LinearLayout.LayoutParams(ViewGroup.LayoutParams.MATCH_PARENT, dp(c, 96)));
         if (sub != null) {
-            TextView t = text(col, sub.toUpperCase(java.util.Locale.US), 11, DIM);
+            TextView t = text(col, L.tr(sub).toUpperCase(java.util.Locale.US), 11, DIM);
             t.setTypeface(SERIF);
             t.setLetterSpacing(0.45f);
         }
@@ -102,7 +102,7 @@ final class Ui {
 
     /* a heading for a sub-page */
     static TextView heading(LinearLayout col, String s) {
-        TextView t = text(col, s.toUpperCase(java.util.Locale.US), 20, GOLD);
+        TextView t = text(col, L.tr(s).toUpperCase(java.util.Locale.US), 20, GOLD);
         t.setTypeface(SERIF_BOLD);
         t.setLetterSpacing(0.1f);
         return t;
@@ -111,7 +111,7 @@ final class Ui {
     static TextView text(LinearLayout col, String s, int sp, int color) {
         Context c = col.getContext();
         TextView t = new TextView(c);
-        t.setText(s);
+        t.setText(L.tr(s));
         t.setTextSize(sp);
         t.setTextColor(color);
         t.setGravity(Gravity.CENTER);
@@ -360,7 +360,7 @@ final class Ui {
 
         MenuButton(Context c, String label, boolean small) {
             super(c);
-            mLabel = label.toUpperCase(java.util.Locale.US);
+            mLabel = L.tr(label).toUpperCase(java.util.Locale.US);
             mSmall = small;
             mText.setTypeface(SERIF_BOLD);
             mEdge.setStyle(Paint.Style.STROKE);
