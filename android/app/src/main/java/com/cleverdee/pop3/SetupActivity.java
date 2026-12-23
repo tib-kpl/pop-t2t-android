@@ -73,12 +73,12 @@ public class SetupActivity extends Activity {
         File dir = gameDir();
         if (wanted != null) {
             List<String> todo = changed(wanted, dir);
-            if (todo.isEmpty()) { startGame(); return; }
+            if (todo.isEmpty()) { startGame(true); return; }
             showProgress("Preparing game files... (first launch only)", false);
             new Thread(() -> unpack(wanted, todo, dir), "unpack").start();
             return;
         }
-        if (hasGame() && !getIntent().getBooleanExtra(EXTRA_MANAGE, false)) { startGame(); return; }
+        if (hasGame() && !getIntent().getBooleanExtra(EXTRA_MANAGE, false)) { startGame(true); return; }
         showWelcome();
     }
 
@@ -567,9 +567,14 @@ public class SetupActivity extends Activity {
         f.delete();
     }
 
-    private void startGame() {
-        /* a game already running (the launcher was tapped again) is resumed; otherwise the start screen */
-        startActivity(new Intent(this, GameActivity.sRunning ? GameActivity.class : MenuActivity.class));
+    private void startGame() { startGame(false); }
+
+    /* direct: the game files are installed and nothing is asking for the start screen, so go straight into the game.
+       The start screen (Play, Resolution, Game files, updates) comes first after a crash (it offers the report), after
+       an import or when the game's menu sent us back to it (Back to launcher). */
+    private void startGame(boolean direct) {
+        boolean crashed = new File(GameStorage.root(this), "crash.txt").isFile();
+        startActivity(new Intent(this, direct && !crashed ? GameActivity.class : MenuActivity.class));
         finish();
         overridePendingTransition(0, 0);
     }

@@ -295,6 +295,24 @@ public class TouchOverlay extends View {
         invalidate();
     }
 
+    private long mLastTouchAt;
+
+    public boolean controlsHidden() { return mHidden; }
+
+    /* A physical pad is in use (a button, or a stick pushed well past its dead zone): hide the controls until the
+       next touch. A stick axis is ignored for a second after a touch, so a thumb resting on a drifting stick doesn't
+       fight the screen. */
+    public void padActive(boolean button) {
+        if (mHidden || mEdit || mSettings) return;
+        if (!button && SystemClock.uptimeMillis() - mLastTouchAt < 1000) return;
+        mHidden = true;
+        mHeld.clear();
+        mPending.clear();
+        mStickPointer = -1;
+        send();   /* report the released state */
+        invalidate();
+    }
+
     public void setControllerConnected(boolean connected) {
         if (connected == mPadConnected) return;   /* only a real change: a touch may have brought the controls back */
         mPadConnected = connected;
@@ -387,6 +405,7 @@ public class TouchOverlay extends View {
 
     @Override
     public boolean onTouchEvent(MotionEvent e) {
+        mLastTouchAt = SystemClock.uptimeMillis();
         if (mHidden) {                            /* touching the screen always brings the controls back */
             if (e.getActionMasked() == MotionEvent.ACTION_DOWN) { mHidden = false; invalidate(); }
             return true;

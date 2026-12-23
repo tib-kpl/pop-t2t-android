@@ -1,6 +1,14 @@
 package com.cleverdee.pop3;
 
+import android.app.AlertDialog;
 import android.content.Context;
+import android.content.Intent;
+import android.graphics.Canvas;
+import android.graphics.Paint;
+import android.os.Handler;
+import android.os.Looper;
+import android.view.MotionEvent;
+import android.widget.RelativeLayout;
 import android.hardware.input.InputManager;
 import android.net.wifi.WifiManager;
 import android.os.Bundle;
@@ -22,6 +30,15 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     private InputManager mInput;
     static boolean sRunning;
     private WifiManager.WifiLock mWifiLock;
+    private MenuButton mMenuButton;
+    private AlertDialog mMenuDialog;
+    private boolean mLeaving, mSelectDown, mStartDown;
+    private int mStickEvents;
+    private final Handler mUi = new Handler(Looper.getMainLooper());
+    /* SELECT and START held together this long open the game menu */
+    private static final long CHORD_MS = 500;
+    private final Runnable mChord = () -> { if (mSelectDown && mStartDown) showGameMenu(); };
+    private final Runnable mSync = this::syncMenuButton;
 
     @Override
     protected String[] getLibraries() {
@@ -76,6 +93,14 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
                                                              ViewGroup.LayoutParams.MATCH_PARENT));
         mLayout.addView(mOverlay.knob(), new ViewGroup.LayoutParams(2, 2));   /* the stick knob, above the overlay */
         mOverlay.knob().setVisibility(View.GONE);
+        /* a small, faint menu button (Resume, Back to launcher, Quit) while the touch controls are shown */
+        mMenuButton = new MenuButton(this);
+        int size = Math.round(getResources().getDisplayMetrics().density * 40);
+        RelativeLayout.LayoutParams mp = new RelativeLayout.LayoutParams(size, size);
+        mp.addRule(RelativeLayout.CENTER_HORIZONTAL);
+        mp.topMargin = Math.round(getResources().getDisplayMetrics().density * 4);
+        mLayout.addView(mMenuButton, mp);
+        syncMenuButton();
         mInput = (InputManager) getSystemService(Context.INPUT_SERVICE);
         mInput.registerInputDeviceListener(this, null);
         updateOverlay();
@@ -101,10 +126,15 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
 
     @Override
     protected void onDestroy() {
+        mUi.removeCallbacksAndMessages(null);
+        if (mMenuDialog != null) { mMenuDialog.dismiss(); mMenuDialog = null; }
         if (mInput != null) mInput.unregisterInputDeviceListener(this);
         if (mWifiLock != null && mWifiLock.isHeld()) mWifiLock.release();
         super.onDestroy();
         sRunning = false;
+        /* the game is one run per process (SDL, the guest address space): leaving on purpose ends this process, which
+           is the :game one, so the launcher (another process) stays */
+        if (mLeaving) android.os.Process.killProcess(android.os.Process.myPid());
         /* a multiplayer session can't be left running: the next start is a clean process */
         if (System.getenv("RC_NETPLAY") != null) System.exit(0);
     }
@@ -144,4 +174,78 @@ public class GameActivity extends SDLActivity implements InputManager.InputDevic
     @Override public void onInputDeviceAdded(int id) { updateOverlay(); }
     @Override public void onInputDeviceRemoved(int id) { updateOverlay(); }
     @Override public void onInputDeviceChanged(int id) { updateOverlay(); }
+
+    /* ------------------------------------------------------------------ input: hide the controls on pad use, menu */
+
+    @Override
+    public boolean dispatchKeyEvent(KeyEvent ev) {
+        int code = ev.getKeyCode();
+        boolean pad = KeyEvent.isGamepadButton(code)
+            || ((ev.getSource() & (InputDevice.SOURCE_GAMEPAD | InputDevice.SOURCE_JOYSTICK)) != 0 && code != KeyEvent.KEYCODE_BACK);
+        if (pad && ev.getAction() == KeyEvent.ACTION_DOWN && ev.getRepeatCount() == 0 && mOverlay != null) mOverlay.padActive(true);
+        if (code == KeyEvent.KEYCODE_BUTTON_SELECT || code == KeyEvent.KEYCODE_BUTTON_START) {
+            boolean down = ev.getAction() == KeyEvent.ACTION_DOWN;
+            if (code == KeyEvent.KEYCODE_BUTTON_SELECT) mSelectDown = down; else mStartDown = down;
+            mUi.removeCallbacks(mChord);
+            if (mSelectDown && mStartDown) mUi.postDelayed(mChord, CHORD_MS);
+        }
+        return super.dispatchKeyEvent(ev);
+    }
+
+    @Override
+    public boolean dispatchGenericMotionEvent(MotionEvent ev) {
+        if (mOverlay != null && (ev.getSource() & (InputDevice.SOURCE_JOYSTICK | InputDevice.SOURCE_GAMEPAD)) != 0
+                && ev.getAction() == MotionEvent.ACTION_MOVE) {
+            float m = 0;
+            for (int a : new int[] { MotionEvent.AXIS_X, MotionEvent.AXIS_Y, MotionEvent.AXIS_Z, MotionEvent.AXIS_RZ,
+                                     MotionEvent.AXIS_LTRIGGER, MotionEvent.AXIS_RTRIGGER })
+                m = Math.max(m, Math.abs(ev.getAxisValue(a)));
+            /* well past the dead zone, on three events in a row: stick drift doesn't count */
+            if (m > 0.5f) { if (++mStickEvents >= 3) mOverlay.padActive(false); } else mStickEvents = 0;
+        }
+        return super.dispatchGenericMotionEvent(ev);
+    }
+
+    private void syncMenuButton() {
+        if (mMenuButton != null && mOverlay != null)
+            mMenuButton.setVisibility(mOverlay.controlsHidden() ? View.GONE : View.VISIBLE);
+        mUi.removeCallbacks(mSync);
+        mUi.postDelayed(mSync, 300);
+    }
+
+    private void showGameMenu() {
+        if (mMenuDialog != null || isFinishing() || isDestroyed()) return;
+        CharSequence[] items = { L.tr("Resume"), L.tr("Back to launcher"), L.tr("Quit") };
+        mMenuDialog = new AlertDialog.Builder(this, android.R.style.Theme_DeviceDefault_Dialog_Alert)
+            .setTitle(L.tr("Prince of Persia: The Two Thrones"))
+            .setItems(items, (d, which) -> {
+                if (which == 1) {
+                    mLeaving = true;
+                    startActivity(new Intent(this, MenuActivity.class).addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_CLEAR_TASK));
+                    finishAndRemoveTask();
+                } else if (which == 2) { mLeaving = true; finishAndRemoveTask(); }
+            })
+            .setOnDismissListener(d -> mMenuDialog = null)
+            .create();
+        mMenuDialog.show();
+        mSelectDown = mStartDown = false;
+    }
+
+    /* three faint bars in a circle, top centre: opens the game menu by touch */
+    private final class MenuButton extends View {
+        private final Paint mP = new Paint(Paint.ANTI_ALIAS_FLAG);
+        MenuButton(Context c) {
+            super(c);
+            setOnClickListener(v -> showGameMenu());
+        }
+        @Override protected void onDraw(Canvas c) {
+            float w = getWidth(), h = getHeight(), r = Math.min(w, h) / 2f;
+            mP.setStyle(Paint.Style.FILL);
+            mP.setColor(0x55000000);
+            c.drawCircle(w / 2, h / 2, r * 0.8f, mP);
+            mP.setColor(0x99e8d9a8);
+            for (int i = -1; i <= 1; i++) c.drawRoundRect(w / 2 - r * 0.35f, h / 2 + i * r * 0.28f - r * 0.05f,
+                                                          w / 2 + r * 0.35f, h / 2 + i * r * 0.28f + r * 0.05f, r * 0.05f, r * 0.05f, mP);
+        }
+    }
 }
